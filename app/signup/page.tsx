@@ -49,14 +49,37 @@ export default function SignupPage() {
       });
 
       if (authError) {
-        errorMessages.push(`Authentication error: ${authError.message}`);
+        // Check if email already exists - check both message and status
+        const errorMsg = authError.message?.toLowerCase() || '';
+        const errorStatus = authError.status || '';
+        
+        console.log('Auth error details:', { 
+          message: authError.message, 
+          status: authError.status, 
+          name: authError.name 
+        });
+        
+        if (errorMsg.includes('already registered') || 
+            errorMsg.includes('user already registered') ||
+            errorMsg.includes('email address is already in use') ||
+            errorMsg.includes('user already exists') ||
+            errorMsg.includes('email already confirmed') ||
+            errorStatus === 422 ||
+            errorStatus === 400) {
+          errorMessages.push('This email address is already registered. Please use a different email or try logging in instead.');
+        } else {
+          errorMessages.push(`Authentication error: ${authError.message || 'Unknown error occurred'}`);
+        }
         setErrors(errorMessages);
         setLoading(false);
         return;
       }
 
+      // Check if user was actually created
+      // Sometimes Supabase returns no error but also no user if email exists (security feature)
       if (!authData.user) {
-        errorMessages.push("Failed to create user account. Please try again.");
+        console.log('No user created but no error - likely email already exists');
+        errorMessages.push('This email address is already registered. Please use a different email or try logging in instead.');
         setErrors(errorMessages);
         setLoading(false);
         return;
@@ -141,7 +164,16 @@ export default function SignupPage() {
               <p className="text-sm font-semibold text-red-800 mb-2">Please fix the following errors:</p>
               <ul className="list-disc list-inside space-y-1">
                 {errors.map((error, index) => (
-                  <li key={index} className="text-sm text-red-600">{error}</li>
+                  <li key={index} className="text-sm text-red-600">
+                    {error}
+                    {error.includes('already registered') && (
+                      <span className="ml-2">
+                        <Link href="/login" className="text-red-700 underline hover:text-red-900">
+                          Go to Login
+                        </Link>
+                      </span>
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>

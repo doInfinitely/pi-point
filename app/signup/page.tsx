@@ -1,8 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 
 export default function SignupPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [success, setSuccess] = useState(false);
+  const [successEmail, setSuccessEmail] = useState("");
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -12,14 +20,73 @@ export default function SignupPage() {
     state: "",
     licenseNumber: "",
     licenseExpirationDate: "",
-    licenseFiles: [] as File[],
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission here
-    console.log("Form submitted:", formData);
-    // Redirect to payment or next step
+    setLoading(true);
+    setErrors([]);
+    setSuccess(false);
+
+    const errorMessages: string[] = [];
+
+    try {
+      // 1. Create user account with Supabase Auth
+      // Store profile data in metadata for database trigger to use
+      // The database trigger will automatically create the profile when user is created
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            first_name: formData.firstName,
+            last_name: formData.lastName,
+            state_licensed: formData.state,
+            license_number: formData.licenseNumber,
+            license_exp_date: formData.licenseExpirationDate,
+          }
+        }
+      });
+
+      if (authError) {
+        errorMessages.push(`Authentication error: ${authError.message}`);
+        setErrors(errorMessages);
+        setLoading(false);
+        return;
+      }
+
+      if (!authData.user) {
+        errorMessages.push("Failed to create user account. Please try again.");
+        setErrors(errorMessages);
+        setLoading(false);
+        return;
+      }
+
+      // 2. Profile will be created by database trigger automatically
+      // If email confirmation is disabled and session exists, trigger creates profile immediately
+      // If email confirmation is enabled, trigger creates profile when user confirms email
+
+      // 3. Success - show success message
+      setSuccessEmail(formData.email);
+      setSuccess(true);
+      // Reset form
+      setFormData({
+        firstName: "",
+        lastName: "",
+        email: "",
+        password: "",
+        phone: "",
+        state: "",
+        licenseNumber: "",
+        licenseExpirationDate: "",
+      });
+    } catch (err: any) {
+      console.error("Signup error:", err);
+      errorMessages.push(err.message || "An unexpected error occurred during signup. Please try again.");
+      setErrors(errorMessages);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -30,15 +97,6 @@ export default function SignupPage() {
     });
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    // Limit to 3 files
-    const limitedFiles = files.slice(0, 3);
-    setFormData({
-      ...formData,
-      licenseFiles: limitedFiles,
-    });
-  };
 
 
   return (
@@ -52,7 +110,44 @@ export default function SignupPage() {
 
         {/* Form Card */}
         <div className="bg-white rounded-lg shadow-md p-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
+          {success && (
+            <div className="mb-6 p-6 bg-green-50 border border-green-200 rounded-lg text-center">
+              <div className="mb-4">
+                <i className="fas fa-envelope-open-text text-green-600 text-5xl"></i>
+              </div>
+              <h2 className="text-2xl font-bold text-green-800 mb-2">Signup Successful!</h2>
+              <p className="text-green-700 mb-4">
+                Your account has been created successfully.
+              </p>
+              <div className="bg-white rounded-lg p-4 border border-green-200">
+                <p className="text-sm font-semibold text-green-800 mb-2">Check your inbox</p>
+                <p className="text-sm text-green-700">
+                  We've sent a confirmation email to <strong>{successEmail}</strong>. 
+                  Please check your inbox and click the confirmation link to verify your account.
+                </p>
+              </div>
+              <div className="mt-6">
+                <Link
+                  href="/login"
+                  className="inline-block px-6 py-3 bg-foreground text-white rounded-lg font-medium hover:opacity-90 transition-opacity"
+                >
+                  Go to Login
+                </Link>
+              </div>
+            </div>
+          )}
+          {errors.length > 0 && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm font-semibold text-red-800 mb-2">Please fix the following errors:</p>
+              <ul className="list-disc list-inside space-y-1">
+                {errors.map((error, index) => (
+                  <li key={index} className="text-sm text-red-600">{error}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!success && (
+            <form onSubmit={handleSubmit} className="space-y-6">
             {/* Name Fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -233,32 +328,6 @@ export default function SignupPage() {
               </div>
             </div>
 
-            {/* License Upload */}
-            <div>
-              <label htmlFor="licenseFiles" className="block text-sm font-medium text-foreground mb-2">
-                License Upload
-              </label>
-              <input
-                type="file"
-                id="licenseFiles"
-                name="licenseFiles"
-                accept=".pdf,.jpg,.jpeg,.png"
-                multiple
-                onChange={handleFileChange}
-                required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-foreground file:text-white hover:file:opacity-90"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                Upload up to 3 files (PDF, JPG, or PNG). Files will be deleted after verification.
-                {formData.licenseFiles.length > 0 && (
-                  <span className="block mt-1 text-foreground">
-                    Selected: {formData.licenseFiles.length} file(s)
-                  </span>
-                )}
-              </p>
-            </div>
-
-
             {/* Submit Button */}
             <div className="flex gap-4 pt-4">
               <a
@@ -269,12 +338,14 @@ export default function SignupPage() {
               </a>
               <button
                 type="submit"
-                className="flex-1 px-6 py-3 bg-foreground text-white rounded-lg font-medium hover:opacity-90 transition-opacity"
+                disabled={loading}
+                className="flex-1 px-6 py-3 bg-foreground text-white rounded-lg font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Join
+                {loading ? "Creating Account..." : "Join"}
               </button>
             </div>
           </form>
+          )}
         </div>
       </div>
     </div>

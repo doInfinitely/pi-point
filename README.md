@@ -2,7 +2,35 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- Node.js 18+ installed
+- A Supabase account and project ([Sign up here](https://supabase.com))
+
+### Setup
+
+1. **Install dependencies:**
+
+```bash
+npm install
+```
+
+2. **Configure Supabase:**
+
+Create a `.env.local` file in the root directory with your Supabase credentials:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+You can find these values in your Supabase project settings:
+- Go to [Supabase Dashboard](https://app.supabase.com)
+- Select your project
+- Go to Settings → API
+- Copy the "Project URL" and "anon public" key
+
+3. **Run the development server:**
 
 ```bash
 npm run dev
@@ -18,7 +46,21 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Supabase Configuration
+
+This project uses [Supabase](https://supabase.com) for backend services. The Supabase client is configured in `lib/supabase.ts` and can be imported in your components:
+
+```typescript
+import { supabase } from '@/lib/supabase';
+```
+
+For client components, use the client helper:
+```typescript
+import { createClient } from '@/lib/supabase-client';
+const supabase = createClient();
+```
+
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Inter](https://fonts.google.com/specimen/Inter), the font family used throughout the application.
 
 ## Learn More
 

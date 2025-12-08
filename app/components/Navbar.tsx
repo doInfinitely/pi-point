@@ -1,15 +1,53 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { supabase } from "@/lib/supabase";
 
 export default function Navbar() {
+  const router = useRouter();
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    checkUser();
+    
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const checkUser = async () => {
+    try {
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      setUser(currentUser);
+    } catch (error) {
+      console.error("Error checking user:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await supabase.auth.signOut();
+      setUser(null);
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Error logging out:", error);
+    }
+  };
+
   const menuItems = [
     "How It Works",
     "What's Available",
     "Pricing",
     "FAQ",
-    "Login",
-    "Join Now",
   ];
 
   return (
@@ -33,33 +71,54 @@ export default function Navbar() {
 
           {/* Menu Items */}
           <div className="hidden md:flex items-center gap-6">
-            {menuItems.map((item) => (
-              item === "Join Now" ? (
+            {loading ? (
+              <div className="text-lg text-foreground">Loading...</div>
+            ) : user ? (
+              <>
                 <Link
-                  key={item}
-                  href="/signup"
+                  href="/search"
+                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                >
+                  Search
+                </Link>
+                <Link
+                  href="/profile"
+                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                >
+                  Profile
+                </Link>
+                <button
+                  onClick={handleLogout}
                   className="text-lg font-medium text-white bg-foreground px-4 py-2 rounded hover:opacity-90 transition-colors"
                 >
-                  {item}
-                </Link>
-              ) : item === "Login" ? (
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                {menuItems.map((item) => (
+                  <a
+                    key={item}
+                    href="#"
+                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  >
+                    {item}
+                  </a>
+                ))}
                 <Link
-                  key={item}
                   href="/login"
                   className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
                 >
-                  {item}
+                  Login
                 </Link>
-              ) : (
-                <a
-                  key={item}
-                  href="#"
-                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                <Link
+                  href="/signup"
+                  className="text-lg font-medium text-white bg-foreground px-4 py-2 rounded hover:opacity-90 transition-colors"
                 >
-                  {item}
-                </a>
-              )
-            ))}
+                  Join Now
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Button */}

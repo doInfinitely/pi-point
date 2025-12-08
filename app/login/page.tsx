@@ -43,8 +43,8 @@ function LoginForm() {
       if (signInError) throw signInError;
 
       if (data.user) {
-        // Redirect to home page or dashboard
-        router.push("/");
+        // Redirect to profile page
+        router.push("/profile");
         router.refresh();
       }
     } catch (err: any) {

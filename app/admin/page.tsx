@@ -12,10 +12,30 @@ export default function AdminPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [usersLoading, setUsersLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   useEffect(() => {
     checkUser();
   }, []);
+
+  // Reset to page 1 when search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  // Reset to page 1 when items per page changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [itemsPerPage]);
+
+  // Reset to page 1 when sort changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [sortField, sortDirection]);
 
   const checkUser = async () => {
     try {
@@ -115,6 +135,88 @@ export default function AdminPage() {
     return date.toLocaleDateString();
   };
 
+  // Filter users based on search query
+  const filteredUsers = users.filter((userProfile) => {
+    if (!searchQuery.trim()) return true;
+    const query = searchQuery.toLowerCase();
+    const fullName = `${userProfile.first_name} ${userProfile.last_name}`.toLowerCase();
+    const email = (userProfile.email || '').toLowerCase();
+    return fullName.includes(query) || email.includes(query);
+  });
+
+  // Sort users
+  const sortedUsers = [...filteredUsers].sort((a, b) => {
+    if (!sortField) return 0;
+
+    let aValue: string;
+    let bValue: string;
+
+    switch (sortField) {
+      case "name":
+        aValue = `${a.first_name} ${a.last_name}`.toLowerCase();
+        bValue = `${b.first_name} ${b.last_name}`.toLowerCase();
+        break;
+      case "email":
+        aValue = (a.email || '').toLowerCase();
+        bValue = (b.email || '').toLowerCase();
+        break;
+      case "status":
+        aValue = (a.status || 'pending').toLowerCase();
+        bValue = (b.status || 'pending').toLowerCase();
+        break;
+      default:
+        return 0;
+    }
+
+    if (aValue < bValue) return sortDirection === "asc" ? -1 : 1;
+    if (aValue > bValue) return sortDirection === "asc" ? 1 : -1;
+    return 0;
+  });
+
+  // Pagination calculations
+  const totalPages = Math.ceil(sortedUsers.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedUsers = sortedUsers.slice(startIndex, endIndex);
+
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+  };
+
+  const handleItemsPerPageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setItemsPerPage(Number(e.target.value));
+  };
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      // Toggle direction if clicking the same field
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      // Set new field and default to ascending
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  const SortIcon = ({ field }: { field: string }) => {
+    if (sortField !== field) {
+      return (
+        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+        </svg>
+      );
+    }
+    return sortDirection === "asc" ? (
+      <svg className="w-4 h-4 text-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+      </svg>
+    ) : (
+      <svg className="w-4 h-4 text-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+      </svg>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 py-12">
       <div className="w-full max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
@@ -123,28 +225,81 @@ export default function AdminPage() {
         <div className="bg-white rounded-lg shadow-md overflow-hidden">
           <div className="p-4 sm:p-6 lg:p-8">
             <h2 className="text-2xl font-bold text-foreground mb-6">All Users</h2>
+            
+            {/* Search Input */}
+            <div className="mb-6">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search by name or email..."
+                  value={searchQuery}
+                  onChange={handleSearchChange}
+                  className="w-full px-4 py-2 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <svg
+                    className="h-5 w-5 text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    />
+                  </svg>
+                </div>
+              </div>
+              {searchQuery && (
+                <p className="mt-2 text-sm text-gray-600">
+                  Found {sortedUsers.length} user{sortedUsers.length !== 1 ? 's' : ''}
+                </p>
+              )}
+            </div>
           </div>
           
           {usersLoading ? (
             <div className="text-center py-8 px-4 sm:px-6 lg:px-8">
               <p className="text-gray-600">Loading users...</p>
             </div>
-          ) : users.length === 0 ? (
+          ) : sortedUsers.length === 0 ? (
             <div className="text-center py-8 px-4 sm:px-6 lg:px-8">
-              <p className="text-gray-600">No users found.</p>
+              <p className="text-gray-600">
+                {searchQuery ? `No users found matching "${searchQuery}".` : "No users found."}
+              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               {/* Desktop Table Header - Hidden on mobile */}
               <div className="hidden md:grid md:grid-cols-12 gap-4 px-4 sm:px-6 lg:px-8 py-3 bg-gray-50 border-b border-gray-200">
                 <div className="col-span-3">
-                  <span className="text-sm font-semibold text-gray-700">Name</span>
+                  <button
+                    onClick={() => handleSort("name")}
+                    className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-foreground transition-colors"
+                  >
+                    Name
+                    <SortIcon field="name" />
+                  </button>
                 </div>
                 <div className="col-span-4">
-                  <span className="text-sm font-semibold text-gray-700">Email</span>
+                  <button
+                    onClick={() => handleSort("email")}
+                    className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-foreground transition-colors"
+                  >
+                    Email
+                    <SortIcon field="email" />
+                  </button>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-sm font-semibold text-gray-700">Status</span>
+                  <button
+                    onClick={() => handleSort("status")}
+                    className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-foreground transition-colors"
+                  >
+                    Status
+                    <SortIcon field="status" />
+                  </button>
                 </div>
                 <div className="col-span-3">
                   <span className="text-sm font-semibold text-gray-700">Details</span>
@@ -153,7 +308,7 @@ export default function AdminPage() {
 
               {/* Table Rows */}
               <div className="divide-y divide-gray-200">
-                {users.map((userProfile) => (
+                {paginatedUsers.map((userProfile) => (
                   <div
                     key={userProfile.id}
                     className="grid grid-cols-1 md:grid-cols-12 gap-4 px-4 sm:px-6 lg:px-8 py-4 hover:bg-gray-50 transition-colors"
@@ -215,6 +370,87 @@ export default function AdminPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Pagination */}
+              {(totalPages > 1 || sortedUsers.length > 0) && (
+                <div className="px-4 sm:px-6 lg:px-8 py-4 border-t border-gray-200">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row items-center gap-4">
+                      <div className="text-sm text-gray-700">
+                        Showing {startIndex + 1} to {Math.min(endIndex, sortedUsers.length)} of {sortedUsers.length} users
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label htmlFor="itemsPerPage" className="text-sm text-gray-700">
+                          Per page:
+                        </label>
+                        <select
+                          id="itemsPerPage"
+                          value={itemsPerPage}
+                          onChange={handleItemsPerPageChange}
+                          className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                        >
+                          <option value={2}>2</option>
+                          <option value={5}>5</option>
+                          <option value={10}>10</option>
+                          <option value={50}>50</option>
+                        </select>
+                      </div>
+                    </div>
+                    {totalPages > 1 && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                          disabled={currentPage === 1}
+                          className="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Previous
+                        </button>
+                        
+                        <div className="flex items-center gap-1">
+                          {Array.from({ length: totalPages }, (_, i) => i + 1)
+                            .filter((page) => {
+                              // Show first page, last page, current page, and pages around current
+                              return (
+                                page === 1 ||
+                                page === totalPages ||
+                                (page >= currentPage - 1 && page <= currentPage + 1)
+                              );
+                            })
+                            .map((page, index, array) => {
+                              // Add ellipsis if there's a gap
+                              const showEllipsisBefore = index > 0 && array[index - 1] !== page - 1;
+                              return (
+                                <div key={page} className="flex items-center gap-1">
+                                  {showEllipsisBefore && (
+                                    <span className="px-2 text-gray-500">...</span>
+                                  )}
+                                  <button
+                                    onClick={() => setCurrentPage(page)}
+                                    className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                      currentPage === page
+                                        ? 'bg-foreground text-white hover:opacity-90'
+                                        : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                                    }`}
+                                  >
+                                    {page}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                        </div>
+                        
+                        <button
+                          onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -19,7 +19,7 @@ CREATE TABLE profiles (
   license_exp_date DATE NOT NULL,
   license_url TEXT, -- Comma-separated URLs or single URL
   user_id UUID REFERENCES auth.users(id) NOT NULL,
-  status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'suspended')),
   is_admin BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -41,6 +41,16 @@ CREATE POLICY "Users can insert own profile"
 CREATE POLICY "Users can update own profile"
   ON profiles FOR UPDATE
   USING (auth.uid() = user_id);
+
+-- Policy: Admins can update any profile
+CREATE POLICY "Admins can update any profile"
+  ON profiles FOR UPDATE
+  USING (
+    EXISTS (
+      SELECT 1 FROM profiles
+      WHERE user_id = auth.uid() AND is_admin = TRUE
+    )
+  );
 
 -- Policy: Public read access to profiles (for admin to view all users)
 CREATE POLICY "Public read profiles"

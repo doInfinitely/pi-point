@@ -15,6 +15,9 @@ export default function UserDetailPage() {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(true);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     if (userId) {
@@ -88,8 +91,55 @@ export default function UserDetailPage() {
         return 'bg-green-100 text-green-800';
       case 'rejected':
         return 'bg-red-100 text-red-800';
+      case 'suspended':
+        return 'bg-orange-100 text-orange-800';
       default:
         return 'bg-yellow-100 text-yellow-800';
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    if (!userProfile || !userId) return;
+
+    setUpdatingStatus(true);
+    setStatusMessage(null);
+    setStatusError(null);
+
+    try {
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({ status: newStatus })
+        .eq("id", userId);
+
+      if (updateError) throw updateError;
+
+      // Refresh user profile
+      const { data: profileData, error: fetchError } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .single();
+
+      if (!fetchError && profileData) {
+        setUserProfile(profileData);
+      }
+
+      setStatusMessage(`User status updated to ${newStatus.charAt(0).toUpperCase() + newStatus.slice(1)} successfully!`);
+      
+      // Clear message after 3 seconds
+      setTimeout(() => {
+        setStatusMessage(null);
+      }, 3000);
+    } catch (err: any) {
+      console.error("Error updating status:", err);
+      setStatusError(err.message || "Failed to update status. Please try again.");
+      
+      // Clear error after 5 seconds
+      setTimeout(() => {
+        setStatusError(null);
+      }, 5000);
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -124,7 +174,7 @@ export default function UserDetailPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 py-8 sm:py-12">
-      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="mb-6">
           <Link
             href="/admin"
@@ -138,6 +188,18 @@ export default function UserDetailPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-6">
             User Details
           </h1>
+
+          {statusMessage && (
+            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+              <p className="text-sm text-green-600">{statusMessage}</p>
+            </div>
+          )}
+
+          {statusError && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm text-red-600">{statusError}</p>
+            </div>
+          )}
 
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -186,12 +248,26 @@ export default function UserDetailPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor="status" className="block text-sm font-medium text-gray-700 mb-2">
                   Status
                 </label>
-                <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${getStatusColor(userProfile.status)}`}>
-                  {userProfile.status ? userProfile.status.charAt(0).toUpperCase() + userProfile.status.slice(1) : 'Pending'}
-                </span>
+                <select
+                  id="status"
+                  value={userProfile.status || 'pending'}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  disabled={updatingStatus}
+                  className={`px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-foreground disabled:opacity-50 disabled:cursor-not-allowed ${
+                    getStatusColor(userProfile.status || 'pending')
+                  } font-semibold text-sm`}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+                {updatingStatus && (
+                  <p className="text-xs text-gray-500 mt-1">Updating status...</p>
+                )}
               </div>
 
               <div>
@@ -205,21 +281,60 @@ export default function UserDetailPage() {
 
               {userProfile.license_url && (
                 <div className="sm:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-gray-700 mb-4">
                     License Document(s)
                   </label>
-                  <div className="space-y-2">
-                    {userProfile.license_url.split(',').map((url: string, index: number) => (
-                      <a
-                        key={index}
-                        href={url.trim()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-blue-600 hover:text-blue-800 underline block break-all"
-                      >
-                        {url.trim()}
-                      </a>
-                    ))}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {userProfile.license_url.split(',').map((urlWithExt: string, index: number) => {
+                      const trimmed = urlWithExt.trim();
+                      // Extract URL and extension info
+                      const [url, fileExt] = trimmed.includes('|') ? trimmed.split('|') : [trimmed, ''];
+                      // Determine if image or PDF
+                      const isImage = ['png', 'jpeg', 'jpg'].includes(fileExt?.toLowerCase() || '');
+                      // If no extension info, try to extract from URL
+                      const finalIsImage = isImage || (!fileExt && url.match(/\.(png|jpeg|jpg)$/i));
+                      const fileName = url.split('/').pop()?.split('?')[0] || `File ${index + 1}`;
+                      
+                      return (
+                        <div
+                          key={index}
+                          className="border border-gray-200 rounded-lg overflow-hidden bg-gray-50"
+                        >
+                          {finalIsImage ? (
+                            <a href={url} target="_blank" rel="noopener noreferrer">
+                              <img
+                                src={url}
+                                alt={fileName}
+                                className="w-full h-48 object-cover hover:opacity-90 transition-opacity"
+                              />
+                            </a>
+                          ) : (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block p-8 text-center hover:bg-gray-100 transition-colors"
+                            >
+                              <svg className="w-16 h-16 text-red-600 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                              </svg>
+                              <p className="text-sm font-medium text-foreground">PDF Document</p>
+                            </a>
+                          )}
+                          <div className="p-3">
+                            <p className="text-xs text-gray-600 truncate">{fileName}</p>
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-blue-600 hover:text-blue-800 mt-1 inline-block"
+                            >
+                              View Full Size
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

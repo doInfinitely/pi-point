@@ -19,8 +19,19 @@ export default function Home() {
       const { data: { user } } = await supabase.auth.getUser();
       
       if (user) {
-        // User is logged in, redirect to profile
-        router.push("/profile");
+        // Check if user is admin
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("is_admin")
+          .eq("user_id", user.id)
+          .single();
+
+        // Redirect to admin page if admin, otherwise to profile
+        if (profileData?.is_admin) {
+          router.push("/admin");
+        } else {
+          router.push("/profile");
+        }
         return;
       }
     } catch (error) {

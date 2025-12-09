@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 export default function Navbar() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,6 +17,11 @@ export default function Navbar() {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      if (session?.user) {
+        checkAdminStatus(session.user.id);
+      } else {
+        setIsAdmin(false);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -25,6 +31,9 @@ export default function Navbar() {
     try {
       const { data: { user: currentUser } } = await supabase.auth.getUser();
       setUser(currentUser);
+      if (currentUser) {
+        await checkAdminStatus(currentUser.id);
+      }
     } catch (error) {
       console.error("Error checking user:", error);
     } finally {
@@ -32,10 +41,26 @@ export default function Navbar() {
     }
   };
 
+  const checkAdminStatus = async (userId: string) => {
+    try {
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("is_admin")
+        .eq("user_id", userId)
+        .single();
+      
+      setIsAdmin(profileData?.is_admin || false);
+    } catch (error) {
+      console.error("Error checking admin status:", error);
+      setIsAdmin(false);
+    }
+  };
+
   const handleLogout = async () => {
     try {
       await supabase.auth.signOut();
       setUser(null);
+      setIsAdmin(false);
       router.push("/");
       router.refresh();
     } catch (error) {
@@ -75,18 +100,30 @@ export default function Navbar() {
               <div className="text-lg text-foreground">Loading...</div>
             ) : user ? (
               <>
-                <Link
-                  href="/search"
-                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
-                >
-                  Search
-                </Link>
-                <Link
-                  href="/profile"
-                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
-                >
-                  Profile
-                </Link>
+                {isAdmin && (
+                  <Link
+                    href="/admin"
+                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  >
+                    Manage
+                  </Link>
+                )}
+                {!isAdmin && (
+                  <Link
+                    href="/search"
+                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  >
+                    Search
+                  </Link>
+                )}
+                {!isAdmin && (
+                  <Link
+                    href="/profile"
+                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  >
+                    Profile
+                  </Link>
+                )}
                 <button
                   onClick={handleLogout}
                   className="text-lg font-medium text-white bg-foreground px-4 py-2 rounded hover:opacity-90 transition-colors"

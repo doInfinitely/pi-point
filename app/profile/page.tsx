@@ -45,6 +45,12 @@ export default function ProfilePage() {
         .single();
 
       if (!error && profileData) {
+        // Redirect admin users to admin page immediately
+        if (profileData.is_admin) {
+          router.push("/admin");
+          return;
+        }
+        
         setProfile(profileData);
         setFormData({
           first_name: profileData.first_name || "",

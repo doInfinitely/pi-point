@@ -20,6 +20,7 @@ CREATE TABLE profiles (
   license_url TEXT, -- Comma-separated URLs or single URL
   user_id UUID REFERENCES auth.users(id) NOT NULL,
   status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+  is_admin BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -52,6 +53,7 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
   -- Insert profile from user metadata
+  -- Set is_admin to true if email is admin@pipointsolutions.com
   INSERT INTO public.profiles (
     user_id,
     email,
@@ -60,7 +62,8 @@ BEGIN
     state_licensed,
     license_number,
     license_exp_date,
-    status
+    status,
+    is_admin
   )
   VALUES (
     NEW.id,
@@ -70,7 +73,8 @@ BEGIN
     COALESCE(NEW.raw_user_meta_data->>'state_licensed', ''),
     COALESCE(NEW.raw_user_meta_data->>'license_number', ''),
     COALESCE((NEW.raw_user_meta_data->>'license_exp_date')::date),
-    'pending'
+    'pending',
+    CASE WHEN LOWER(COALESCE(NEW.email, '')) = 'admin@pipointsolutions.com' THEN TRUE ELSE FALSE END
   );
   
   RETURN NEW;
@@ -88,6 +92,7 @@ CREATE TRIGGER on_auth_user_created
 - The profile is created automatically when a user signs up
 - The trigger uses data from `raw_user_meta_data` which is set during signup
 - If metadata is missing, it uses empty strings or default values
+- If the email is `admin@pipointsolutions.com`, `is_admin` is automatically set to `true`
 
 ### 2. Storage Bucket
 

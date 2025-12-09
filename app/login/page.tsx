@@ -43,8 +43,19 @@ function LoginForm() {
       if (signInError) throw signInError;
 
       if (data.user) {
-        // Redirect to profile page
-        router.push("/profile");
+        // Check if user is admin
+        const { data: profileData } = await supabase
+          .from("profiles")
+          .select("is_admin")
+          .eq("user_id", data.user.id)
+          .single();
+
+        // Redirect to admin page if admin, otherwise to profile
+        if (profileData?.is_admin) {
+          router.push("/admin");
+        } else {
+          router.push("/profile");
+        }
         router.refresh();
       }
     } catch (err: any) {

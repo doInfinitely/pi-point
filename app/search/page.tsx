@@ -32,6 +32,12 @@ export default function SearchPage() {
 
       if (!error && profileData) {
         setProfile(profileData);
+        
+        // Redirect admin users to admin page
+        if (profileData.is_admin) {
+          router.push("/admin");
+          return;
+        }
       }
     } catch (error) {
       console.error("Error checking user:", error);

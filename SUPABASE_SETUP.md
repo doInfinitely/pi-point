@@ -41,6 +41,12 @@ CREATE POLICY "Users can insert own profile"
 CREATE POLICY "Users can update own profile"
   ON profiles FOR UPDATE
   USING (auth.uid() = user_id);
+
+-- Policy: Public read access to profiles (for admin to view all users)
+CREATE POLICY "Public read profiles"
+  ON profiles FOR SELECT
+  TO public
+  USING (true);
 ```
 
 ### 1b. Database Trigger

@@ -16,6 +16,9 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [fileToDelete, setFileToDelete] = useState<string | null>(null);
+  const [fileToDeleteName, setFileToDeleteName] = useState<string>("");
   const [formData, setFormData] = useState({
     first_name: "",
     last_name: "",
@@ -250,25 +253,60 @@ export default function ProfilePage() {
     }
   };
 
-  const handleFileDelete = async (urlToDelete: string) => {
-    if (!user) return;
+  const handleDeleteClick = (urlToDelete: string) => {
+    // Extract file name for confirmation message
+    const [url] = urlToDelete.includes('|') ? urlToDelete.split('|') : [urlToDelete];
+    const displayFileName = url.split('/').pop()?.split('?')[0] || 'this file';
+    
+    setFileToDelete(urlToDelete);
+    setFileToDeleteName(displayFileName);
+    setShowDeleteModal(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!user || !fileToDelete) return;
 
     try {
+      // Extract URL (remove extension info if present)
+      const url = fileToDelete.includes('|') ? fileToDelete.split('|')[0] : fileToDelete;
+      
       // Extract file path from URL
-      const urlParts = urlToDelete.split('/');
-      const fileName = urlParts.slice(urlParts.indexOf('license-documents') + 1).join('/');
+      // Signed URLs format: https://[project].supabase.co/storage/v1/object/sign/license-documents/[path]?token=...
+      // Public URLs format: https://[project].supabase.co/storage/v1/object/public/license-documents/[path]
+      let fileName = '';
+      
+      // Try to find the path after 'license-documents'
+      const licenseIndex = url.indexOf('license-documents/');
+      if (licenseIndex !== -1) {
+        // Extract everything after 'license-documents/'
+        const pathAfterBucket = url.substring(licenseIndex + 'license-documents/'.length);
+        // Remove query parameters
+        fileName = pathAfterBucket.split('?')[0];
+      } else {
+        // Fallback: try to extract from URL parts
+        const urlParts = url.split('/');
+        const bucketIndex = urlParts.findIndex(part => part === 'license-documents');
+        if (bucketIndex !== -1 && bucketIndex < urlParts.length - 1) {
+          fileName = urlParts.slice(bucketIndex + 1).join('/').split('?')[0];
+        } else {
+          throw new Error('Could not extract file path from URL');
+        }
+      }
 
       // Delete from storage
       const { error: deleteError } = await supabase.storage
         .from('license-documents')
         .remove([fileName]);
 
-      if (deleteError) throw deleteError;
+      if (deleteError) {
+        console.error('Storage delete error:', deleteError);
+        throw deleteError;
+      }
 
       // Update uploaded files list (compare URLs without extension info)
       const updatedFiles = uploadedFiles.filter(fileEntry => {
         const [fileUrl] = fileEntry.includes('|') ? fileEntry.split('|') : [fileEntry];
-        const [deleteUrl] = urlToDelete.includes('|') ? urlToDelete.split('|') : [urlToDelete];
+        const [deleteUrl] = fileToDelete.includes('|') ? fileToDelete.split('|') : [fileToDelete];
         return fileUrl !== deleteUrl;
       });
       setUploadedFiles(updatedFiles);
@@ -311,10 +349,22 @@ export default function ProfilePage() {
       }
 
       setMessage("File deleted successfully!");
+      setShowDeleteModal(false);
+      setFileToDelete(null);
+      setFileToDeleteName("");
     } catch (err: any) {
       console.error("Error deleting file:", err);
       setError(err.message || "Failed to delete file. Please try again.");
+      setShowDeleteModal(false);
+      setFileToDelete(null);
+      setFileToDeleteName("");
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setShowDeleteModal(false);
+    setFileToDelete(null);
+    setFileToDeleteName("");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -630,7 +680,7 @@ export default function ProfilePage() {
                               </div>
                               <button
                                 type="button"
-                                onClick={() => handleFileDelete(url)}
+                                onClick={() => handleDeleteClick(url)}
                                 className="ml-4 p-2 text-red-600 hover:bg-red-50 rounded transition-colors"
                                 title="Delete file"
                               >
@@ -759,6 +809,38 @@ export default function ProfilePage() {
               )}
               </>
             )}
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {showDeleteModal && (
+          <div className="fixed inset-0 bg-gray-100 bg-opacity-10 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+              <div className="p-6">
+                <h3 className="text-lg font-semibold text-foreground mb-4">
+                  Delete File
+                </h3>
+                <p className="text-gray-700 mb-6">
+                  Are you sure you want to delete <strong>"{fileToDeleteName}"</strong>? This action cannot be undone.
+                </p>
+                <div className="flex gap-4 justify-end">
+                  <button
+                    type="button"
+                    onClick={handleDeleteCancel}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-foreground font-medium hover:bg-gray-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteConfirm}
+                    className="px-4 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 transition-colors"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </div>

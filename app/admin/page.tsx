@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 export default function AdminPage() {
@@ -118,56 +119,102 @@ export default function AdminPage() {
     <div className="min-h-screen bg-gray-50 py-12">
       <div className="w-full max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         
-        {/* Users Table */}
-        <div className="bg-white rounded-lg shadow-md p-8">
-          <h2 className="text-2xl font-bold text-foreground mb-6">All Users</h2>
+        {/* Users List */}
+        <div className="bg-white rounded-lg shadow-md overflow-hidden">
+          <div className="p-4 sm:p-6 lg:p-8">
+            <h2 className="text-2xl font-bold text-foreground mb-6">All Users</h2>
+          </div>
           
           {usersLoading ? (
-            <div className="text-center py-8">
+            <div className="text-center py-8 px-4 sm:px-6 lg:px-8">
               <p className="text-gray-600">Loading users...</p>
             </div>
           ) : users.length === 0 ? (
-            <div className="text-center py-8">
+            <div className="text-center py-8 px-4 sm:px-6 lg:px-8">
               <p className="text-gray-600">No users found.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-200">
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">Name</th>
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">Email</th>
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">State Licensed</th>
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">License Number</th>
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">License Expiration</th>
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">Status</th>
-                    <th className="text-left py-3 px-4 font-semibold text-foreground">Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((userProfile) => (
-                    <tr key={userProfile.id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-3 px-4 text-foreground">
-                        {userProfile.first_name} {userProfile.last_name}
-                      </td>
-                      <td className="py-3 px-4 text-foreground">{userProfile.email}</td>
-                      <td className="py-3 px-4 text-foreground">{userProfile.state_licensed || 'N/A'}</td>
-                      <td className="py-3 px-4 text-foreground">{userProfile.license_number || 'N/A'}</td>
-                      <td className="py-3 px-4 text-foreground">
-                        {formatDate(userProfile.license_exp_date)}
-                      </td>
-                      <td className="py-3 px-4">
+              {/* Desktop Table Header - Hidden on mobile */}
+              <div className="hidden md:grid md:grid-cols-12 gap-4 px-4 sm:px-6 lg:px-8 py-3 bg-gray-50 border-b border-gray-200">
+                <div className="col-span-3">
+                  <span className="text-sm font-semibold text-gray-700">Name</span>
+                </div>
+                <div className="col-span-4">
+                  <span className="text-sm font-semibold text-gray-700">Email</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-sm font-semibold text-gray-700">Status</span>
+                </div>
+                <div className="col-span-3">
+                  <span className="text-sm font-semibold text-gray-700">Details</span>
+                </div>
+              </div>
+
+              {/* Table Rows */}
+              <div className="divide-y divide-gray-200">
+                {users.map((userProfile) => (
+                  <div
+                    key={userProfile.id}
+                    className="grid grid-cols-1 md:grid-cols-12 gap-4 px-4 sm:px-6 lg:px-8 py-4 hover:bg-gray-50 transition-colors"
+                  >
+                    {/* Mobile Layout */}
+                    <div className="md:hidden space-y-3">
+                      <div>
+                        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</span>
+                        <p className="text-foreground font-medium mt-1">
+                          {userProfile.first_name} {userProfile.last_name}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Email</span>
+                        <p className="text-foreground break-words mt-1">{userProfile.email}</p>
+                      </div>
+                      <div>
+                        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</span>
+                        <div className="mt-1">
+                          <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${getStatusColor(userProfile.status)}`}>
+                            {userProfile.status ? userProfile.status.charAt(0).toUpperCase() + userProfile.status.slice(1) : 'Pending'}
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <Link
+                          href={`/admin/users/${userProfile.id}`}
+                          className="inline-block text-blue-600 hover:text-blue-800 font-medium text-sm transition-colors"
+                        >
+                          View Details →
+                        </Link>
+                      </div>
+                    </div>
+
+                    {/* Desktop Layout */}
+                    <div className="hidden md:contents">
+                      <div className="col-span-3 flex items-center">
+                        <p className="text-foreground font-medium">
+                          {userProfile.first_name} {userProfile.last_name}
+                        </p>
+                      </div>
+                      <div className="col-span-4 flex items-center">
+                        <p className="text-foreground break-words">{userProfile.email}</p>
+                      </div>
+                      <div className="col-span-2 flex items-center">
                         <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${getStatusColor(userProfile.status)}`}>
                           {userProfile.status ? userProfile.status.charAt(0).toUpperCase() + userProfile.status.slice(1) : 'Pending'}
                         </span>
-                      </td>
-                      <td className="py-3 px-4 text-foreground text-sm">
-                        {userProfile.created_at ? formatDate(userProfile.created_at) : 'N/A'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                      <div className="col-span-3 flex items-center">
+                        <Link
+                          href={`/admin/users/${userProfile.id}`}
+                          className="text-blue-600 hover:text-blue-800 font-medium text-sm transition-colors"
+                        >
+                          View Details →
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

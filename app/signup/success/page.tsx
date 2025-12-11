@@ -13,23 +13,28 @@ function SignupSuccessContent() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [email, setEmail] = useState("");
+  const [paymentEmail, setPaymentEmail] = useState(""); // Email used for payment (from Stripe)
+  const [originalFormEmail, setOriginalFormEmail] = useState(""); // Email from original form (metadata)
+  const [sessionId, setSessionId] = useState<string | null>(null); // Store session ID for updating pending_signups
   const [paymentData, setPaymentData] = useState<any>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
     const verifyPayment = async () => {
-      const sessionId = searchParams.get("session_id");
+      const sessionIdParam = searchParams.get("session_id");
 
-      if (!sessionId) {
+      if (!sessionIdParam) {
         setError("No session ID found. Please contact support.");
         setVerifying(false);
         return;
       }
 
+      setSessionId(sessionIdParam); // Store session ID for later use
+
       try {
         // Verify payment and get signup data
-        const response = await fetch(`/api/verify-payment?session_id=${sessionId}`);
+        const response = await fetch(`/api/verify-payment?session_id=${sessionIdParam}`);
         const data = await response.json();
 
         if (!response.ok) {
@@ -42,7 +47,11 @@ function SignupSuccessContent() {
           throw new Error("Invalid payment data");
         }
 
-        setEmail(customerEmail);
+        // Use metadata email (original form entry) as default, fallback to customerEmail
+        const emailFromForm = metadata.email || customerEmail;
+        setEmail(emailFromForm);
+        setOriginalFormEmail(emailFromForm);
+        setPaymentEmail(customerEmail); // Store the email used for payment
         setPaymentData(data);
       } catch (err: any) {
         console.error("Payment verification error:", err);
@@ -72,6 +81,14 @@ function SignupSuccessContent() {
       return;
     }
 
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(email)) {
+      setError("Please enter a valid email address");
+      setLoading(false);
+      return;
+    }
+
     try {
       if (!paymentData || !paymentData.metadata) {
         throw new Error("Payment data not found");
@@ -79,9 +96,12 @@ function SignupSuccessContent() {
 
       const { metadata, customerEmail, stripeCustomerId, stripeSubscriptionId } = paymentData;
 
+      // Use the current email state (which may have been edited by the user)
+      const emailToUse = email.trim().toLowerCase();
+
       // Create user account with Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: customerEmail,
+        email: emailToUse,
         password: password,
         options: {
           data: {
@@ -125,6 +145,30 @@ function SignupSuccessContent() {
 
         if (updateError) {
           console.error("Error updating profile with subscription:", updateError);
+          // Don't fail the signup if this fails, just log it
+        }
+      }
+
+      // Update pending_signups table if email was corrected
+      if (sessionId && emailToUse !== paymentEmail) {
+        try {
+          const updateResponse = await fetch('/api/update-pending-signup-email', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              sessionId: sessionId,
+              correctedEmail: emailToUse,
+            }),
+          });
+
+          if (!updateResponse.ok) {
+            console.error('Failed to update pending_signups email, but account was created successfully');
+            // Don't fail the signup if this fails, just log it
+          }
+        } catch (updateErr) {
+          console.error('Error updating pending_signups email:', updateErr);
           // Don't fail the signup if this fails, just log it
         }
       }
@@ -258,15 +302,43 @@ function SignupSuccessContent() {
           <form onSubmit={handleCreateAccount} className="space-y-6">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-foreground mb-2">
-                Email
+                Email Address
+                <span className="text-red-600 ml-1">*</span>
               </label>
               <input
                 type="email"
                 id="email"
                 value={email}
-                disabled
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-500"
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
+                placeholder="Enter your email address"
               />
+              {email !== paymentEmail && paymentEmail && (
+                <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <p className="text-sm text-amber-800">
+                    <strong>⚠️ Important:</strong> Your payment was processed with email <strong className="font-mono">{paymentEmail}</strong>. 
+                    If you change this email, please contact support at{" "}
+                    <a 
+                      href="mailto:admin@pipointsolutions.com" 
+                      className="font-semibold underline hover:text-amber-900"
+                    >
+                      admin@pipointsolutions.com
+                    </a>{" "}
+                    to ensure your subscription is properly linked to your account.
+                  </p>
+                </div>
+              )}
+              {email === originalFormEmail && email !== paymentEmail && paymentEmail && (
+                <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-xs text-blue-700">
+                    This is the email you originally entered. If it's incorrect, please correct it now before creating your account.
+                  </p>
+                </div>
+              )}
+              <p className="mt-1 text-xs text-gray-500">
+                Make sure this email is correct. You'll receive a verification email at this address to activate your account.
+              </p>
             </div>
 
             <div>

@@ -159,7 +159,18 @@ function SignupSuccessContent() {
                 <i className="fas fa-exclamation-triangle text-red-600 text-5xl"></i>
               </div>
               <h2 className="text-2xl font-bold text-red-800 mb-2">Payment Verification Error</h2>
-              <p className="text-red-700 mb-6">{error}</p>
+              <p className="text-red-700 mb-4">{error}</p>
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-sm text-red-700">
+                  Need help? Contact support at{" "}
+                  <a 
+                    href="mailto:admin@pipointsolutions.com" 
+                    className="font-semibold underline hover:text-red-900"
+                  >
+                    admin@pipointsolutions.com
+                  </a>
+                </p>
+              </div>
               <div className="flex gap-4 justify-center">
                 <Link
                   href="/signup"
@@ -231,7 +242,16 @@ function SignupSuccessContent() {
         <div className="bg-white rounded-lg shadow-md p-8">
           {error && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600">{error}</p>
+              <p className="text-sm text-red-600 mb-2">{error}</p>
+              <p className="text-sm text-red-700">
+                Need help? Contact support at{" "}
+                <a 
+                  href="mailto:admin@pipointsolutions.com" 
+                  className="font-semibold underline hover:text-red-900"
+                >
+                  admin@pipointsolutions.com
+                </a>
+              </p>
             </div>
           )}
 

@@ -20,10 +20,26 @@ function SignupForm() {
   });
 
   useEffect(() => {
-    // Check if user canceled payment
+    // Restore form data from localStorage if available (user returned after payment failure)
+    const savedFormData = localStorage.getItem('signupFormData');
+    if (savedFormData) {
+      try {
+        const parsed = JSON.parse(savedFormData);
+        setFormData(parsed);
+        localStorage.removeItem('signupFormData'); // Clear after restoring
+      } catch (e) {
+        console.error('Error restoring form data:', e);
+      }
+    }
+
+    // Check if user canceled payment or payment failed
     const canceled = searchParams.get("canceled");
+    const paymentFailed = searchParams.get("payment_failed");
+    
     if (canceled === "true") {
       setErrors(["Payment was canceled. Please complete payment to create your account."]);
+    } else if (paymentFailed === "true") {
+      setErrors(["Payment failed. Please check your payment information and try again."]);
     }
   }, [searchParams]);
 
@@ -43,6 +59,10 @@ function SignupForm() {
     }
 
     try {
+      // Save form data to localStorage before redirecting to Stripe
+      // This allows us to restore it if payment fails or is canceled
+      localStorage.setItem('signupFormData', JSON.stringify(formData));
+
       // Create Stripe checkout session
       const response = await fetch("/api/create-checkout-session", {
         method: "POST",
@@ -67,8 +87,11 @@ function SignupForm() {
     } catch (err: any) {
       console.error("Checkout error:", err);
       errorMessages.push(err.message || "An unexpected error occurred. Please try again.");
+      errorMessages.push("If the problem persists, contact support at admin@pipointsolutions.com");
       setErrors(errorMessages);
       setLoading(false);
+      // Remove saved form data if there was an error creating the session
+      localStorage.removeItem('signupFormData');
     }
   };
 
@@ -118,6 +141,19 @@ function SignupForm() {
                   </li>
                 ))}
               </ul>
+              {!errors.some(e => e.includes('admin@pipointsolutions.com')) && (
+                <div className="mt-3 pt-3 border-t border-red-200">
+                  <p className="text-sm text-red-700">
+                    Need help? Contact support at{" "}
+                    <a 
+                      href="mailto:admin@pipointsolutions.com" 
+                      className="font-semibold underline hover:text-red-900"
+                    >
+                      admin@pipointsolutions.com
+                    </a>
+                  </p>
+                </div>
+              )}
             </div>
           )}
           <form onSubmit={handleSubmit} className="space-y-6">

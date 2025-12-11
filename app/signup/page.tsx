@@ -1,113 +1,73 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  const [success, setSuccess] = useState(false);
-  const [successEmail, setSuccessEmail] = useState("");
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
     email: "",
-    password: "",
     phone: "",
     state: "",
     licenseNumber: "",
     licenseExpirationDate: "",
   });
 
+  useEffect(() => {
+    // Check if user canceled payment
+    const canceled = searchParams.get("canceled");
+    if (canceled === "true") {
+      setErrors(["Payment was canceled. Please complete payment to create your account."]);
+    }
+  }, [searchParams]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setErrors([]);
-    setSuccess(false);
 
     const errorMessages: string[] = [];
 
-    try {
-      // 1. Create user account with Supabase Auth
-      // Store profile data in metadata for database trigger to use
-      // The database trigger will automatically create the profile when user is created
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          data: {
-            first_name: formData.firstName,
-            last_name: formData.lastName,
-            state_licensed: formData.state,
-            license_number: formData.licenseNumber,
-            license_exp_date: formData.licenseExpirationDate,
-          }
-        }
-      });
-
-      if (authError) {
-        // Check if email already exists - check both message and status
-        const errorMsg = authError.message?.toLowerCase() || '';
-        const errorStatus = authError.status || '';
-        
-        console.log('Auth error details:', { 
-          message: authError.message, 
-          status: authError.status, 
-          name: authError.name 
-        });
-        
-        if (errorMsg.includes('already registered') || 
-            errorMsg.includes('user already registered') ||
-            errorMsg.includes('email address is already in use') ||
-            errorMsg.includes('user already exists') ||
-            errorMsg.includes('email already confirmed') ||
-            errorStatus === 422 ||
-            errorStatus === 400) {
-          errorMessages.push('This email address is already registered. Please use a different email or try logging in instead.');
-        } else {
-          errorMessages.push(`Authentication error: ${authError.message || 'Unknown error occurred'}`);
-        }
-        setErrors(errorMessages);
-        setLoading(false);
-        return;
-      }
-
-      // Check if user was actually created
-      // Sometimes Supabase returns no error but also no user if email exists (security feature)
-      if (!authData.user) {
-        console.log('No user created but no error - likely email already exists');
-        errorMessages.push('This email address is already registered. Please use a different email or try logging in instead.');
-        setErrors(errorMessages);
-        setLoading(false);
-        return;
-      }
-
-      // 2. Profile will be created by database trigger automatically
-      // If email confirmation is disabled and session exists, trigger creates profile immediately
-      // If email confirmation is enabled, trigger creates profile when user confirms email
-
-      // 3. Success - show success message
-      setSuccessEmail(formData.email);
-      setSuccess(true);
-      // Reset form
-      setFormData({
-        firstName: "",
-        lastName: "",
-        email: "",
-        password: "",
-        phone: "",
-        state: "",
-        licenseNumber: "",
-        licenseExpirationDate: "",
-      });
-    } catch (err: any) {
-      console.error("Signup error:", err);
-      errorMessages.push(err.message || "An unexpected error occurred during signup. Please try again.");
+    // Validate form data
+    if (!formData.firstName || !formData.lastName || !formData.email) {
+      errorMessages.push("Please fill in all required fields.");
       setErrors(errorMessages);
-    } finally {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Create Stripe checkout session
+      const response = await fetch("/api/create-checkout-session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to create checkout session");
+      }
+
+      // Redirect to Stripe checkout
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error("No checkout URL received");
+      }
+    } catch (err: any) {
+      console.error("Checkout error:", err);
+      errorMessages.push(err.message || "An unexpected error occurred. Please try again.");
+      setErrors(errorMessages);
       setLoading(false);
     }
   };
@@ -133,32 +93,14 @@ export default function SignupPage() {
 
         {/* Form Card */}
         <div className="bg-white rounded-lg shadow-md p-8">
-          {success && (
-            <div className="mb-6 p-6 bg-green-50 border border-green-200 rounded-lg text-center">
-              <div className="mb-4">
-                <i className="fas fa-envelope-open-text text-green-600 text-5xl"></i>
-              </div>
-              <h2 className="text-2xl font-bold text-green-800 mb-2">Signup Successful!</h2>
-              <p className="text-green-700 mb-4">
-                Your account has been created successfully.
-              </p>
-              <div className="bg-white rounded-lg p-4 border border-green-200">
-                <p className="text-sm font-semibold text-green-800 mb-2">Check your inbox</p>
-                <p className="text-sm text-green-700">
-                  We've sent a confirmation email to <strong>{successEmail}</strong>. 
-                  Please check your inbox and click the confirmation link to verify your account.
-                </p>
-              </div>
-              <div className="mt-6">
-                <Link
-                  href="/login"
-                  className="inline-block px-6 py-3 bg-foreground text-white rounded-lg font-medium hover:opacity-90 transition-opacity"
-                >
-                  Go to Login
-                </Link>
-              </div>
-            </div>
-          )}
+          {/* Payment Notice */}
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm text-blue-800">
+              <strong>Note:</strong> A subscription payment is required to create your account. 
+              You will be redirected to our secure payment page after filling out the form below.
+            </p>
+          </div>
+
           {errors.length > 0 && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
               <p className="text-sm font-semibold text-red-800 mb-2">Please fix the following errors:</p>
@@ -178,8 +120,7 @@ export default function SignupPage() {
               </ul>
             </div>
           )}
-          {!success && (
-            <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-6">
             {/* Name Fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -222,22 +163,6 @@ export default function SignupPage() {
                 id="email"
                 name="email"
                 value={formData.email}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
-              />
-            </div>
-
-            {/* Password */}
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-foreground mb-2">
-                Password
-              </label>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                value={formData.password}
                 onChange={handleChange}
                 required
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
@@ -373,14 +298,29 @@ export default function SignupPage() {
                 disabled={loading}
                 className="flex-1 px-6 py-3 bg-foreground text-white rounded-lg font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {loading ? "Creating Account..." : "Join"}
+                {loading ? "Redirecting to Payment..." : "Continue to Payment"}
               </button>
             </div>
           </form>
-          )}
         </div>
       </div>
     </div>
   );
 }
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-foreground mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    }>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
 

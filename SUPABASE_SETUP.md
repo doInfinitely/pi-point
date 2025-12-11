@@ -21,6 +21,9 @@ CREATE TABLE profiles (
   user_id UUID REFERENCES auth.users(id) NOT NULL,
   status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'suspended')),
   is_admin BOOLEAN DEFAULT FALSE,
+  stripe_customer_id TEXT, -- Stripe customer ID
+  stripe_subscription_id TEXT, -- Stripe subscription ID
+  subscription_status TEXT DEFAULT 'inactive' CHECK (subscription_status IN ('active', 'canceled', 'past_due', 'inactive')),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -57,6 +60,37 @@ CREATE POLICY "Public read profiles"
   ON profiles FOR SELECT
   TO public
   USING (true);
+```
+
+### 1a. Pending Signups Table
+
+Create a table to track pending signups with payment verification:
+
+```sql
+CREATE TABLE pending_signups (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id TEXT UNIQUE NOT NULL, -- Stripe checkout session ID
+  customer_email TEXT NOT NULL,
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
+  metadata JSONB, -- Stores form data (firstName, lastName, etc.)
+  payment_status TEXT DEFAULT 'pending' CHECK (payment_status IN ('pending', 'completed', 'failed')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create index for faster lookups
+CREATE INDEX idx_pending_signups_session_id ON pending_signups(session_id);
+CREATE INDEX idx_pending_signups_customer_email ON pending_signups(customer_email);
+
+-- Enable Row Level Security
+ALTER TABLE pending_signups ENABLE ROW LEVEL SECURITY;
+
+-- Policy: Only service role can access (for webhooks and API)
+-- This table should only be accessed server-side
+CREATE POLICY "Service role only"
+  ON pending_signups FOR ALL
+  USING (false); -- No direct access, only via service role key
 ```
 
 ### 1b. Database Trigger
@@ -182,9 +216,24 @@ Configure email templates in Supabase Auth settings:
 Make sure your `.env.local` file contains:
 
 ```env
+# Supabase
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+
+# Stripe
+STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
+STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
+STRIPE_PRICE_ID=price_your_stripe_price_id
+STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
 ```
+
+**Important Notes:**
+- `SUPABASE_SERVICE_ROLE_KEY`: Found in Supabase Dashboard → Settings → API → service_role key (keep this secret!)
+- `STRIPE_SECRET_KEY`: Found in Stripe Dashboard → Developers → API keys → Secret key
+- `STRIPE_PUBLISHABLE_KEY`: Found in Stripe Dashboard → Developers → API keys → Publishable key
+- `STRIPE_PRICE_ID`: Create a product and price in Stripe Dashboard → Products, then copy the Price ID
+- `STRIPE_WEBHOOK_SECRET`: After setting up webhook endpoint, Stripe will provide this secret
 
 ## Email Confirmation Redirect URL
 
@@ -203,11 +252,46 @@ The email confirmation flow works as follows:
 - Supabase redirects to `/auth/callback` with a code
 - Callback route exchanges code for session and redirects to `/login` with success message
 
+## Stripe Setup
+
+### 1. Create a Product and Price in Stripe
+
+1. Go to [Stripe Dashboard](https://dashboard.stripe.com) → Products
+2. Click "Add product"
+3. Set up your subscription product (name, description, pricing)
+4. Copy the **Price ID** (starts with `price_`) and add it to `.env.local` as `STRIPE_PRICE_ID`
+
+### 2. Set Up Webhook Endpoint
+
+1. Go to Stripe Dashboard → Developers → Webhooks
+2. Click "Add endpoint"
+3. Set the endpoint URL:
+   - For development: `http://localhost:3000/api/webhooks/stripe` (use Stripe CLI for local testing)
+   - For production: `https://yourdomain.com/api/webhooks/stripe`
+4. Select events to listen for:
+   - `checkout.session.completed`
+   - `customer.subscription.deleted`
+5. Copy the **Signing secret** (starts with `whsec_`) and add it to `.env.local` as `STRIPE_WEBHOOK_SECRET`
+
+### 3. Local Webhook Testing (Development)
+
+For local development, use Stripe CLI to forward webhooks:
+
+```bash
+# Install Stripe CLI: https://stripe.com/docs/stripe-cli
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
+```
+
+This will provide a webhook secret that you can use in development.
+
 ## Testing
 
 After setup:
-1. Try signing up a new user
-2. Check the `profiles` table in Supabase dashboard
-3. Check the `license-documents` bucket for uploaded files
-4. Verify email confirmation works
+1. Try signing up a new user (you'll be redirected to Stripe checkout)
+2. Complete payment using Stripe test card: `4242 4242 4242 4242`
+3. Check the `pending_signups` table in Supabase dashboard after payment
+4. Check the `profiles` table after account creation
+5. Verify subscription status is set to 'active'
+6. Check the `license-documents` bucket for uploaded files
+7. Verify email confirmation works
 

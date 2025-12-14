@@ -16,6 +16,8 @@ CREATE TABLE profiles (
   email TEXT NOT NULL,
   phone TEXT, -- Phone number
   postcode TEXT, -- Postcode/ZIP code
+  lat TEXT, -- Latitude from geocoding (stored as text)
+  lng TEXT, -- Longitude from geocoding (stored as text)
   state_licensed TEXT NOT NULL,
   license_number TEXT NOT NULL,
   license_exp_date DATE NOT NULL,
@@ -113,6 +115,8 @@ BEGIN
     last_name,
     phone,
     postcode,
+    lat,
+    lng,
     state_licensed,
     license_number,
     license_exp_date,
@@ -126,6 +130,21 @@ BEGIN
     COALESCE(NEW.raw_user_meta_data->>'last_name', ''),
     COALESCE(NEW.raw_user_meta_data->>'phone', ''),
     COALESCE(NEW.raw_user_meta_data->>'postcode', ''),
+    -- Store lat/lng as text (NULL if missing or empty)
+    CASE 
+      WHEN NEW.raw_user_meta_data->>'lat' IS NOT NULL 
+           AND NEW.raw_user_meta_data->>'lat' != ''
+           AND NEW.raw_user_meta_data->>'lat' != 'null'
+      THEN NEW.raw_user_meta_data->>'lat'
+      ELSE NULL
+    END,
+    CASE 
+      WHEN NEW.raw_user_meta_data->>'lng' IS NOT NULL 
+           AND NEW.raw_user_meta_data->>'lng' != ''
+           AND NEW.raw_user_meta_data->>'lng' != 'null'
+      THEN NEW.raw_user_meta_data->>'lng'
+      ELSE NULL
+    END,
     COALESCE(NEW.raw_user_meta_data->>'state_licensed', ''),
     COALESCE(NEW.raw_user_meta_data->>'license_number', ''),
     COALESCE((NEW.raw_user_meta_data->>'license_exp_date')::date),
@@ -232,6 +251,9 @@ STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key
 STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key
 STRIPE_PRICE_ID=price_your_stripe_price_id
 STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
+
+# MapTiler (for geocoding postcodes)
+NEXT_PUBLIC_MAPTILER_API_KEY=your_maptiler_api_key
 ```
 
 **Important Notes:**
@@ -240,6 +262,15 @@ STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
 - `STRIPE_PUBLISHABLE_KEY`: Found in Stripe Dashboard → Developers → API keys → Publishable key
 - `STRIPE_PRICE_ID`: Create a product and price in Stripe Dashboard → Products, then copy the Price ID
 - `STRIPE_WEBHOOK_SECRET`: After setting up webhook endpoint, Stripe will provide this secret
+- `NEXT_PUBLIC_MAPTILER_API_KEY`: Get your free API key from [MapTiler](https://www.maptiler.com/cloud/). Used for geocoding postcodes to latitude/longitude coordinates
+  - **Troubleshooting "API key missing" error:**
+    1. Create a `.env.local` file in the project root if it doesn't exist
+    2. Add the line: `NEXT_PUBLIC_MAPTILER_API_KEY=your_actual_api_key_here`
+    3. **Restart your development server** after adding the key (this is important!)
+    4. Make sure there are no spaces around the `=` sign
+    5. Don't wrap the key in quotes unless it contains special characters
+    6. Verify the key is correct by checking your MapTiler dashboard
+    7. Check server console logs for detailed error messages about which environment variable is missing
 
 ## Email Confirmation Redirect URL
 

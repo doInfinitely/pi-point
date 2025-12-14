@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe';
 import { createClient } from '@supabase/supabase-js';
+import { geocodePostcodeServer } from '@/lib/geocode';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -27,13 +28,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Geocode postcode to get latitude and longitude
+    // NOTE: Geocoding is optional - signup will continue even if geocoding fails
+    let lat: number | null = null;
+    let lng: number | null = null;
+    
+    if (postcode) {
+      try {
+        const geocodeResult = await geocodePostcodeServer(postcode, state);
+        if (geocodeResult.lat && geocodeResult.lng) {
+          lat = geocodeResult.lat;
+          lng = geocodeResult.lng;
+        } else {
+          // Log warning but continue with signup - geocoding is optional
+          if (geocodeResult.error?.includes('API key is missing') || geocodeResult.error?.includes('not configured')) {
+            console.warn('MapTiler API key not configured - geocoding skipped. Signup will continue without coordinates.');
+          } else {
+            console.warn(`Failed to geocode postcode ${postcode}:`, geocodeResult.error);
+          }
+        }
+      } catch (error) {
+        // Log error but continue with signup - geocoding failure should not block signup
+        console.error('Error geocoding postcode (signup will continue):', error);
+        // Continue without lat/lng if geocoding fails
+      }
+    }
+
     // Create a temporary record in Supabase to track pending signups
     // This will be used to complete signup after payment
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
     
     // Store signup data temporarily (you might want to use a separate table for this)
     // For now, we'll pass it in the metadata
-    const metadata = {
+    const metadata: Record<string, string> = {
       email,
       firstName,
       lastName,
@@ -43,6 +70,13 @@ export async function POST(request: NextRequest) {
       licenseNumber: licenseNumber || '',
       licenseExpirationDate: licenseExpirationDate || '',
     };
+
+    // Only include lat/lng if they are valid numbers (geocoding succeeded)
+    // This ensures we don't pass invalid or empty values that could cause database errors
+    if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng)) {
+      metadata.lat = lat.toString();
+      metadata.lng = lng.toString();
+    }
 
     // Create checkout session
     const session = await stripe.checkout.sessions.create({

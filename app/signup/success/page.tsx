@@ -114,6 +114,14 @@ function SignupSuccessContent() {
             license_exp_date: metadata.licenseExpirationDate,
             stripe_customer_id: stripeCustomerId,
             stripe_subscription_id: stripeSubscriptionId,
+            // Include lat/lng if available from geocoding (optional - signup succeeds even if missing)
+            // Only include if they are valid numeric strings to avoid database errors
+            ...(metadata.lat && metadata.lng && 
+                !isNaN(parseFloat(metadata.lat)) && 
+                !isNaN(parseFloat(metadata.lng)) && {
+              lat: metadata.lat,
+              lng: metadata.lng,
+            }),
           }
         }
       });

@@ -43,12 +43,21 @@ function LoginForm() {
       if (signInError) throw signInError;
 
       if (data.user) {
-        // Check if user is admin
+        // Check if user is admin and get profile data including lat/lng
         const { data: profileData } = await supabase
           .from("profiles")
-          .select("is_admin")
+          .select("is_admin, lat, lng")
           .eq("user_id", data.user.id)
           .single();
+
+        // Store lat/lng in localStorage with same key as signupFormData
+        if (profileData?.lat && profileData?.lng) {
+          const locationData = {
+            lat: profileData.lat,
+            lng: profileData.lng,
+          };
+          localStorage.setItem('signupFormData', JSON.stringify(locationData));
+        }
 
         // Redirect to admin page if admin, otherwise to profile
         if (profileData?.is_admin) {

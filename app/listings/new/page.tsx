@@ -112,7 +112,7 @@ export default function NewListingPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">
-      <div className="w-full max-w-4xl mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="w-full max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
         <div className="mb-6">
           <Link
             href="/listings"

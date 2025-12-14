@@ -1,16 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Helper function to check if a path is active
+  const isActive = (path: string) => {
+    if (path === "/") {
+      return pathname === "/";
+    }
+    return pathname.startsWith(path);
+  };
 
   useEffect(() => {
     checkUser();
@@ -104,7 +113,11 @@ export default function Navbar() {
                 {isAdmin && (
                   <Link
                     href="/admin"
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/admin")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Manage
                   </Link>
@@ -112,7 +125,11 @@ export default function Navbar() {
                 {!isAdmin && (
                   <Link
                     href="/search"
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/search")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Search
                   </Link>
@@ -120,7 +137,11 @@ export default function Navbar() {
                 {!isAdmin && (
                   <Link
                     href="/listings"
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/listings")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Listings
                   </Link>
@@ -128,7 +149,11 @@ export default function Navbar() {
                 {!isAdmin && (
                   <Link
                     href="/profile"
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/profile")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Profile
                   </Link>
@@ -153,7 +178,11 @@ export default function Navbar() {
                 ))}
                 <Link
                   href="/login"
-                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  className={`text-lg font-medium transition-colors ${
+                    isActive("/login")
+                      ? "text-foreground border-b-2 border-foreground pb-0"
+                      : "text-foreground hover:opacity-80"
+                  }`}
                 >
                   Login
                 </Link>
@@ -212,7 +241,11 @@ export default function Navbar() {
                   <Link
                     href="/admin"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/admin")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Manage
                   </Link>
@@ -221,7 +254,11 @@ export default function Navbar() {
                   <Link
                     href="/search"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/search")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Search
                   </Link>
@@ -230,7 +267,11 @@ export default function Navbar() {
                   <Link
                     href="/listings"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/listings")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Listings
                   </Link>
@@ -239,7 +280,11 @@ export default function Navbar() {
                   <Link
                     href="/profile"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                    className={`text-lg font-medium transition-colors ${
+                      isActive("/profile")
+                        ? "text-foreground border-b-2 border-foreground pb-0"
+                        : "text-foreground hover:opacity-80"
+                    }`}
                   >
                     Profile
                   </Link>
@@ -269,7 +314,11 @@ export default function Navbar() {
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  className={`text-lg font-medium transition-colors ${
+                    isActive("/login")
+                      ? "text-foreground border-b-2 border-foreground pb-0"
+                      : "text-foreground hover:opacity-80"
+                  }`}
                 >
                   Login
                 </Link>

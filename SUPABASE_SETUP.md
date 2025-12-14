@@ -66,7 +66,59 @@ CREATE POLICY "Public read profiles"
   USING (true);
 ```
 
-### 1a. Pending Signups Table
+### 1a. Listings Table
+
+Create a table to store user listings:
+
+```sql
+CREATE TABLE listings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) NOT NULL,
+  city TEXT NOT NULL,
+  state TEXT NOT NULL,
+  postcode TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  max_nights INTEGER,
+  rules TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Enable Row Level Security
+ALTER TABLE listings ENABLE ROW LEVEL SECURITY;
+
+-- Policy: Users can view their own listings
+CREATE POLICY "Users can view own listings"
+  ON listings FOR SELECT
+  USING (auth.uid() = user_id);
+
+-- Policy: Users can insert their own listings
+CREATE POLICY "Users can insert own listings"
+  ON listings FOR INSERT
+  WITH CHECK (auth.uid() = user_id);
+
+-- Policy: Users can update their own listings
+CREATE POLICY "Users can update own listings"
+  ON listings FOR UPDATE
+  USING (auth.uid() = user_id);
+
+-- Policy: Users can delete their own listings
+CREATE POLICY "Users can delete own listings"
+  ON listings FOR DELETE
+  USING (auth.uid() = user_id);
+
+-- Policy: Public read access to listings (for search functionality)
+CREATE POLICY "Public can view listings"
+  ON listings FOR SELECT
+  TO public
+  USING (true);
+
+-- Create index for faster lookups
+CREATE INDEX idx_listings_user_id ON listings(user_id);
+CREATE INDEX idx_listings_state ON listings(state);
+CREATE INDEX idx_listings_postcode ON listings(postcode);
+```
+
+### 1b. Pending Signups Table
 
 Create a table to track pending signups with payment verification:
 

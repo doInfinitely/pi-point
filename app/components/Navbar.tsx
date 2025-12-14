@@ -119,6 +119,14 @@ export default function Navbar() {
                 )}
                 {!isAdmin && (
                   <Link
+                    href="/listings"
+                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  >
+                    Listings
+                  </Link>
+                )}
+                {!isAdmin && (
+                  <Link
                     href="/profile"
                     className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
                   >
@@ -216,6 +224,15 @@ export default function Navbar() {
                     className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
                   >
                     Search
+                  </Link>
+                )}
+                {!isAdmin && (
+                  <Link
+                    href="/listings"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="text-lg font-medium text-foreground hover:opacity-80 transition-colors"
+                  >
+                    Listings
                   </Link>
                 )}
                 {!isAdmin && (

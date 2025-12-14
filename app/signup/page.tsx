@@ -14,6 +14,7 @@ function SignupForm() {
     lastName: "",
     email: "",
     phone: "",
+    postcode: "",
     state: "",
     licenseNumber: "",
     licenseExpirationDate: "",
@@ -218,6 +219,23 @@ function SignupForm() {
                 onChange={handleChange}
                 required
                 placeholder="(555) 123-4567"
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
+              />
+            </div>
+
+            {/* Postcode */}
+            <div>
+              <label htmlFor="postcode" className="block text-sm font-medium text-foreground mb-2">
+                Postcode
+              </label>
+              <input
+                type="text"
+                id="postcode"
+                name="postcode"
+                value={formData.postcode}
+                onChange={handleChange}
+                required
+                placeholder="12345"
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
               />
             </div>

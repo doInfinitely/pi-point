@@ -8,7 +8,7 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { email, firstName, lastName, phone, state, licenseNumber, licenseExpirationDate } = body;
+    const { email, firstName, lastName, phone, postcode, state, licenseNumber, licenseExpirationDate } = body;
 
     // Validate required fields
     if (!email || !firstName || !lastName) {
@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
       firstName,
       lastName,
       phone: phone || '',
+      postcode: postcode || '',
       state: state || '',
       licenseNumber: licenseNumber || '',
       licenseExpirationDate: licenseExpirationDate || '',

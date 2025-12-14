@@ -14,6 +14,8 @@ CREATE TABLE profiles (
   first_name TEXT NOT NULL,
   last_name TEXT NOT NULL,
   email TEXT NOT NULL,
+  phone TEXT, -- Phone number
+  postcode TEXT, -- Postcode/ZIP code
   state_licensed TEXT NOT NULL,
   license_number TEXT NOT NULL,
   license_exp_date DATE NOT NULL,
@@ -109,6 +111,8 @@ BEGIN
     email,
     first_name,
     last_name,
+    phone,
+    postcode,
     state_licensed,
     license_number,
     license_exp_date,
@@ -120,6 +124,8 @@ BEGIN
     COALESCE(NEW.email, ''),
     COALESCE(NEW.raw_user_meta_data->>'first_name', ''),
     COALESCE(NEW.raw_user_meta_data->>'last_name', ''),
+    COALESCE(NEW.raw_user_meta_data->>'phone', ''),
+    COALESCE(NEW.raw_user_meta_data->>'postcode', ''),
     COALESCE(NEW.raw_user_meta_data->>'state_licensed', ''),
     COALESCE(NEW.raw_user_meta_data->>'license_number', ''),
     COALESCE((NEW.raw_user_meta_data->>'license_exp_date')::date),

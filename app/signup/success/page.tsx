@@ -107,6 +107,8 @@ function SignupSuccessContent() {
           data: {
             first_name: metadata.firstName,
             last_name: metadata.lastName,
+            phone: metadata.phone || '',
+            postcode: metadata.postcode || '',
             state_licensed: metadata.state,
             license_number: metadata.licenseNumber,
             license_exp_date: metadata.licenseExpirationDate,

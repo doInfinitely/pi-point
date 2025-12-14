@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
+import { geocodePostcode } from "@/lib/geocode";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function ProfilePage() {
   const [formData, setFormData] = useState({
     first_name: "",
     last_name: "",
+    postcode: "",
     state_licensed: "",
     license_number: "",
     license_exp_date: "",
@@ -60,6 +62,7 @@ export default function ProfilePage() {
         setFormData({
           first_name: profileData.first_name || "",
           last_name: profileData.last_name || "",
+          postcode: profileData.postcode || "",
           state_licensed: profileData.state_licensed || "",
           license_number: profileData.license_number || "",
           license_exp_date: profileData.license_exp_date 
@@ -113,6 +116,7 @@ export default function ProfilePage() {
       setFormData({
         first_name: profile.first_name || "",
         last_name: profile.last_name || "",
+        postcode: profile.postcode || "",
         state_licensed: profile.state_licensed || "",
         license_number: profile.license_number || "",
         license_exp_date: profile.license_exp_date 
@@ -374,15 +378,57 @@ export default function ProfilePage() {
     setMessage(null);
 
     try {
+      // Geocode postcode if it has changed
+      let lat: string | null = null;
+      let lng: string | null = null;
+      
+      // Check if postcode has changed from the original profile
+      const postcodeChanged = profile && formData.postcode !== profile.postcode;
+      
+      if (formData.postcode && postcodeChanged) {
+        try {
+          const geocodeResult = await geocodePostcode(
+            formData.postcode,
+            formData.state_licensed
+          );
+          if (geocodeResult.lat && geocodeResult.lng) {
+            lat = geocodeResult.lat.toString();
+            lng = geocodeResult.lng.toString();
+          } else {
+            console.warn(`Failed to geocode postcode ${formData.postcode}:`, geocodeResult.error);
+          }
+        } catch (error) {
+          console.error("Error geocoding postcode:", error);
+          // Continue without lat/lng if geocoding fails
+        }
+      } else if (profile && !postcodeChanged && profile.lat && profile.lng) {
+        // Keep existing lat/lng if postcode hasn't changed
+        lat = profile.lat;
+        lng = profile.lng;
+      }
+
+      const updateData: any = {
+        first_name: formData.first_name,
+        last_name: formData.last_name,
+        postcode: formData.postcode || null,
+        state_licensed: formData.state_licensed,
+        license_number: formData.license_number,
+        license_exp_date: formData.license_exp_date || null,
+      };
+
+      // Only update lat/lng if we have new values or postcode was cleared
+      if (lat !== null && lng !== null) {
+        updateData.lat = lat;
+        updateData.lng = lng;
+      } else if (postcodeChanged && !formData.postcode) {
+        // Clear lat/lng if postcode was removed
+        updateData.lat = null;
+        updateData.lng = null;
+      }
+
       const { error: updateError } = await supabase
         .from("profiles")
-        .update({
-          first_name: formData.first_name,
-          last_name: formData.last_name,
-          state_licensed: formData.state_licensed,
-          license_number: formData.license_number,
-          license_exp_date: formData.license_exp_date || null,
-        })
+        .update(updateData)
         .eq("user_id", user.id);
 
       if (updateError) {
@@ -522,6 +568,23 @@ export default function ProfilePage() {
                       required
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
                     />
+                  </div>
+
+                  {/* Postcode */}
+                  <div>
+                    <label htmlFor="postcode" className="block text-sm font-medium text-foreground mb-2">
+                      Postcode
+                    </label>
+                    <input
+                      type="text"
+                      id="postcode"
+                      name="postcode"
+                      value={formData.postcode}
+                      onChange={handleChange}
+                      placeholder="12345"
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-foreground"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">Postcode will be geocoded to get location coordinates</p>
                   </div>
 
                   {/* State Licensed */}
@@ -728,6 +791,10 @@ export default function ProfilePage() {
                 <div>
                   <p className="text-sm text-gray-600">Last Name</p>
                   <p className="text-lg font-semibold text-foreground">{profile.last_name || "N/A"}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600">Postcode</p>
+                  <p className="text-lg font-semibold text-foreground">{profile.postcode || "N/A"}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-600">State Licensed</p>

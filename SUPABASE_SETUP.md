@@ -18,6 +18,7 @@ CREATE TABLE profiles (
   postcode TEXT, -- Postcode/ZIP code
   lat TEXT, -- Latitude from geocoding (stored as text)
   lng TEXT, -- Longitude from geocoding (stored as text)
+  location geography(POINT, 4326), -- PostGIS geography column for spatial queries (requires PostGIS extension)
   state_licensed TEXT NOT NULL,
   license_number TEXT NOT NULL,
   license_exp_date DATE NOT NULL,
@@ -64,6 +65,13 @@ CREATE POLICY "Public read profiles"
   ON profiles FOR SELECT
   TO public
   USING (true);
+
+-- PostGIS Setup (if you've enabled the PostGIS extension)
+-- Prerequisites: Enable PostGIS extension in Supabase Dashboard → Database → Extensions
+
+-- Create spatial index for efficient spatial queries
+CREATE INDEX idx_profiles_location ON profiles USING GIST (location);
+
 ```
 
 ### 1a. Listings Table
@@ -149,7 +157,7 @@ CREATE POLICY "Service role only"
   USING (false); -- No direct access, only via service role key
 ```
 
-### 1b. Database Trigger
+### 1c. Database Trigger
 
 Create a database trigger that automatically creates a profile in `public.profiles` when a new user is added to `auth.users`. The trigger uses the user's metadata to populate the profile:
 
@@ -220,6 +228,69 @@ CREATE TRIGGER on_auth_user_created
 - The trigger uses data from `raw_user_meta_data` which is set during signup
 - If metadata is missing, it uses empty strings or default values
 - If the email is `admin@pipointsolutions.com`, `is_admin` is automatically set to `true`
+
+### 1d. PostGIS Location Trigger (Optional - Only if PostGIS extension is enabled)
+
+If you've enabled the PostGIS extension, create this trigger to automatically populate the `location` column from `lat` and `lng`:
+
+```sql
+-- Backfill existing data: populate location for existing profiles with valid lat/lng
+UPDATE profiles
+SET location = ST_SetSRID(
+  ST_MakePoint(lng::numeric, lat::numeric),
+  4326
+)::geography
+WHERE lat IS NOT NULL 
+  AND lng IS NOT NULL
+  AND lat != ''
+  AND lng != ''
+  AND lat != 'null'
+  AND lng != 'null'
+  AND lat ~ '^-?[0-9]+\.?[0-9]*$'
+  AND lng ~ '^-?[0-9]+\.?[0-9]*$'
+  AND (lat::numeric BETWEEN -90 AND 90)
+  AND (lng::numeric BETWEEN -180 AND 180);
+```
+
+### 1e. RPC Function for Frontend Location Updates
+
+Create an RPC function that can be called from the frontend to update the location geography column:
+
+```sql
+-- RPC function to update location from lat/lng (for frontend API calls)
+CREATE OR REPLACE FUNCTION update_profile_location_from_coords(
+  p_user_id UUID,
+  p_lat NUMERIC,
+  p_lng NUMERIC
+)
+RETURNS VOID AS $$
+BEGIN
+  -- Validate coordinates
+  IF p_lat IS NULL OR p_lng IS NULL 
+     OR p_lat < -90 OR p_lat > 90 
+     OR p_lng < -180 OR p_lng > 180 THEN
+    RETURN;
+  END IF;
+
+  -- Update location using PostGIS
+  BEGIN
+    UPDATE profiles
+    SET location = ST_SetSRID(
+      ST_MakePoint(p_lng, p_lat),
+      4326
+    )::geography
+    WHERE user_id = p_user_id;
+  EXCEPTION 
+    WHEN OTHERS THEN
+      -- Silently fail if PostGIS is not available
+      NULL;
+  END;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Grant execute permission to authenticated users
+GRANT EXECUTE ON FUNCTION update_profile_location_from_coords(UUID, NUMERIC, NUMERIC) TO authenticated;
+```
 
 ### 2. Storage Bucket
 

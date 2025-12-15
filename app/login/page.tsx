@@ -59,6 +59,18 @@ function LoginForm() {
           localStorage.setItem('signupFormData', JSON.stringify(locationData));
         }
 
+        // Update location geography column in background (non-blocking)
+        if (profileData?.lat && profileData?.lng) {
+          fetch('/api/update-profile-location', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: data.user.id }),
+          }).catch(err => {
+            console.warn('Failed to update location geography:', err);
+            // Don't block login if location update fails
+          });
+        }
+
         // Redirect to admin page if admin, otherwise to profile
         if (profileData?.is_admin) {
           router.push("/admin");

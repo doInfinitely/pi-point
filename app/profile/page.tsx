@@ -84,6 +84,18 @@ export default function ProfilePage() {
           }).filter(Boolean);
           setUploadedFiles(urls);
         }
+
+        // Update location geography column in background (non-blocking)
+        if (profileData.lat && profileData.lng) {
+          fetch('/api/update-profile-location', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: currentUser.id }),
+          }).catch(err => {
+            console.warn('Failed to update location geography:', err);
+            // Don't block profile load if location update fails
+          });
+        }
       }
     } catch (error) {
       console.error("Error checking user:", error);
